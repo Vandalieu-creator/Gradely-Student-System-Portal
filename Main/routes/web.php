@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-return view('welcome');
+    return view('welcome');
 });
 
 /*
@@ -60,6 +60,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
             ->name('teachers.update');
         Route::post('/teachers/{teacherId}/assign-section', [AdminController::class, 'assignTeacherSection'])
             ->name('teachers.assign-section');
+        Route::delete('/teachers/{teacherId}/unassign-section/{classId}', [AdminController::class, 'unassignTeacherSection'])
+            ->name('teachers.unassign-section');
         Route::delete('/teachers/{teacherId}', [AdminController::class, 'destroyTeacher'])
             ->name('teachers.destroy');
 
@@ -307,8 +309,8 @@ Route::middleware(['auth:teacher'])
         })->name('messages.read');
 
         // My Classroom - View assigned classes only
-Route::get('/class-settings', [ClassSettingsController::class, 'index'])
-    ->name('class-settings');
+        Route::get('/class-settings', [ClassSettingsController::class, 'index'])
+            ->name('class-settings');
 
         // Student Enrollment
         Route::post('/my-students', [StudentController::class, 'store'])
@@ -319,8 +321,8 @@ Route::get('/class-settings', [ClassSettingsController::class, 'index'])
             ->name('students.update');
 
         // Drop Student from Class (preserves student account and records)
-Route::delete('/my-students/{studentId}', [StudentController::class, 'removeFromClass'])
-    ->name('students.drop');
+        Route::delete('/my-students/{studentId}', [StudentController::class, 'removeFromClass'])
+            ->name('students.drop');
 
         /*
         |--------------------------------------------------------------------------
@@ -373,7 +375,7 @@ Route::middleware(['auth', 'verified', 'role:student'])
                 $q->where('lrn', $user->lrn);
             }, function ($q) use ($user) {
                 $q->whereRaw("CONCAT(first_name, ' ', IFNULL(CONCAT(middle_name, ' '), ''), last_name) = ?", [$user?->name])
-                  ->orWhereRaw("CONCAT(first_name, ' ', last_name) = ?", [$user?->name]);
+                    ->orWhereRaw("CONCAT(first_name, ' ', last_name) = ?", [$user?->name]);
             })->firstOrFail();
 
             $assignment = \App\Models\Assignment::findOrFail($assignmentId);

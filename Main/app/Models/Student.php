@@ -1,61 +1,65 @@
 <?php
 
 namespace App\Models;
-use Illuminate\Database\Eloquent\SoftDeletes;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Student extends Model
 {
-    use SoftDeletes;
+    use HasFactory;
+
     protected $fillable = [
+        'user_id',
+        'class_id',
         'lrn',
         'first_name',
         'middle_name',
         'last_name',
-        'date_of_birth',
         'gender',
+        'date_of_birth',
         'address',
-        'class_id',
+        'enrollment_status',
+        'status_remarks',
     ];
 
-    protected function casts(): array
+    protected $casts = [
+        'date_of_birth' => 'date',
+    ];
+
+    public function user(): BelongsTo
     {
-        return [
-            'date_of_birth' => 'date',
-        ];
+        return $this->belongsTo(User::class);
     }
 
-    // A student belongs to one class.
     public function schoolClass(): BelongsTo
     {
         return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
-    // A student can have many attendance records.
-    public function attendances(): HasMany
-    {
-        return $this->hasMany(Attendance::class);
-    }
-
-    // A student can have many grade records.
     public function grades(): HasMany
     {
         return $this->hasMany(Grade::class);
     }
 
-    // A student can have multiple assessment scores.
-    public function assessmentScores(): HasMany
+    public function attendances(): HasMany
     {
-        return $this->hasMany(StudentAssessmentScore::class, 'student_id');
+        return $this->hasMany(Attendance::class);
     }
 
-    /**
-     * A student can have multiple messages.
-     */
-    public function messages(): HasMany
+    public function scopeEnrolled($query)
     {
-        return $this->hasMany(Message::class, 'student_id');
+        return $query->where('enrollment_status', 'enrolled');
+    }
+
+    public function getFullNameAttribute(): string
+    {
+        return trim(
+            $this->first_name.' '.
+            ($this->middle_name ? $this->middle_name.' ' : '').
+            $this->last_name
+        );
     }
 }

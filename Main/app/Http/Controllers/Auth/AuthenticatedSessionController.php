@@ -3,13 +3,15 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Models\Student;
 use App\Models\Teacher;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
@@ -18,9 +20,10 @@ class AuthenticatedSessionController extends Controller
     {
         return view('auth.login');
     }
+
     public function store(Request $request): RedirectResponse
     {
-                // LOGIN RATE LIMITING
+        // LOGIN RATE LIMITING
         $throttleKey = strtolower($request->input('lrn')
             ?? $request->input('employee_id')
             ?? $request->input('email')
@@ -33,6 +36,7 @@ class AuthenticatedSessionController extends Controller
                 'email' => "Too many login attempts. Please try again in {$seconds} seconds.",
             ]);
         }
+
         // 1. STUDENT LOGIN - LRN and password
         if ($request->input('login_type') === 'student' || $request->filled('lrn')) {
             $request->validate([
@@ -49,10 +53,31 @@ class AuthenticatedSessionController extends Controller
                 ->first();
 
             if (! $user || ! Hash::check($request->password, $user->password)) {
-                 RateLimiter::hit($throttleKey, 60);
+                RateLimiter::hit($throttleKey, 60);
+
                 return back()->withErrors([
                     'lrn' => 'Invalid LRN or password.',
                 ])->onlyInput('lrn');
+            }
+
+            // Block portal login if student is Dropped, Transferred Out, or Graduated
+            if (Schema::hasColumn('students', 'enrollment_status')) {
+                $student = Student::where('lrn', $user->lrn)
+                    ->orWhere('user_id', $user->id)
+                    ->first();
+
+                if ($student && ($student->enrollment_status ?? 'enrolled') !== 'enrolled') {
+                    $statusLabel = match ($student->enrollment_status) {
+                        'transferred_out' => 'Transferred Out',
+                        'dropped' => 'Dropped',
+                        'graduated' => 'Graduated',
+                        default => 'Inactive',
+                    };
+
+                    return back()->withErrors([
+                        'lrn' => "Your student portal access is disabled because your enrollment status is marked as {$statusLabel}. Please contact the school administrator.",
+                    ])->onlyInput('lrn');
+                }
             }
 
             Auth::guard('web')->login($user, false);
@@ -61,6 +86,7 @@ class AuthenticatedSessionController extends Controller
 
             return redirect()->route('student.dashboard');
         }
+
         // 2. TEACHER LOGIN - Employee ID and password
         if ($request->input('login_type') === 'teacher' || $request->filled('employee_id')) {
             $request->validate([
@@ -102,17 +128,45 @@ class AuthenticatedSessionController extends Controller
             $field => $login,
             'password' => $request->password,
         ], $request->boolean('remember'))) {
+            $user = Auth::guard('web')->user();
+
+            // Also block inactive students if they attempt login via email/username
+            if ($user && $user->role === 'student' && Schema::hasColumn('students', 'enrollment_status')) {
+                $student = Student::where('lrn', $user->lrn)
+                    ->orWhere('user_id', $user->id)
+                    ->first();
+
+                if ($student && ($student->enrollment_status ?? 'enrolled') !== 'enrolled') {
+                    $statusLabel = match ($student->enrollment_status) {
+                        'transferred_out' => 'Transferred Out',
+                        'dropped' => 'Dropped',
+                        'graduated' => 'Graduated',
+                        default => 'Inactive',
+                    };
+
+                    Auth::guard('web')->logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+
+                    return back()->withErrors([
+                        'email' => "Your student portal access is disabled because your enrollment status is marked as {$statusLabel}. Please contact the school administrator.",
+                    ])->onlyInput('email');
+                }
+            }
+
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
             return redirect()->intended(route('dashboard', absolute: false));
         }
+
         RateLimiter::hit($throttleKey, 60);
 
         return back()->withErrors([
             'email' => 'Invalid email/username or password.',
         ])->onlyInput('email');
     }
+
     public function destroy(Request $request): RedirectResponse
     {
         Auth::guard('web')->logout();

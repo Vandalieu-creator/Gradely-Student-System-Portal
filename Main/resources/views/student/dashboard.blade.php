@@ -73,7 +73,10 @@
     $adviser = $schoolClass?->teacher;
     $adviserName = $adviser
         ? trim($adviser->first_name . ' ' . $adviser->last_name)
-        : 'Unassigned Teacher';
+        : 'No assigned teacher';
+    $adviserInitials = $adviser
+        ? (collect(explode(' ', $adviserName))->filter()->map(fn($w) => strtoupper(substr($w, 0, 1)))->take(2)->join('') ?: 'TR')
+        : '—';
 
     // Real-time assignments from the teacher for this student's class/section
     $classAssignments = $studentRecord?->class_id
@@ -519,43 +522,34 @@
                                     @empty
                                         <div class="bg-white p-8 rounded-2xl border border-dashed border-slate-200 text-center space-y-1">
                                             <p class="font-bold text-sm text-gray-600">No homework assigned yet! 🎉</p>
-                                            <p class="text-xs text-gray-400">Assignments posted by {{ $adviserName }} for {{ $gradeLevel }} &bull; {{ $sectionName }} will appear here automatically.</p>
+                                            <p class="text-xs text-gray-400">
+                                                @if($adviser)
+                                                    Assignments posted by {{ $adviserName }} for {{ $gradeLevel }} &bull; {{ $sectionName }} will appear here automatically.
+                                                @else
+                                                    Assignments posted for {{ $gradeLevel }} &bull; {{ $sectionName }} will appear here once a teacher is assigned.
+                                                @endif
+                                            </p>
                                         </div>
                                     @endforelse
                                 </div>
                             </div>
-
-                            <!-- Daily Progress Bar -->
-                            <div class="mt-6 pt-4 border-t border-gray-200">
-                                <div class="flex justify-between items-center mb-1 text-xs font-bold text-gray-600">
-                                    <span>Daily Goal Progress</span>
-                                    <span x-text="progressPercent + '%'"></span>
-                                </div>
-                                <div class="w-full bg-gray-200 h-4 rounded-full overflow-hidden p-0.5">
-                                    <div class="bg-gradient-to-r from-kidYellow to-kidGreen h-full rounded-full transition-all duration-500" 
-                                         :style="'width: ' + progressPercent + '%'"></div>
-                                </div>
-                            </div>
                         </div>
 
-                        <!-- Right Sidebar Cards (Grades + My Teacher) -->
+                        <!-- Right Column: Grades & My Teacher -->
                         <div class="flex flex-col gap-6">
-                            <!-- View My Grades Card -->
+                            <!-- My Grades Card -->
                             <div class="bg-emerald-50/80 border-2 border-emerald-200 p-6 rounded-3xl flex flex-col justify-between space-y-4">
                                 <div>
-                                    <div class="flex items-center justify-between gap-2 mb-2">
-                                        <h3 class="text-lg font-bold text-darkText flex items-center gap-2">
-                                            <i class="fa-solid fa-graduation-cap text-teal-600"></i> View My Grades
-                                        </h3>
-                                        <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-teal-600 text-white">Report Card</span>
-                                    </div>
-                                    <p class="text-xs text-gray-600">
+                                    <h3 class="text-lg font-bold text-darkText flex items-center gap-2">
+                                        <i class="fa-solid fa-award text-emerald-600"></i> My Grades
+                                    </h3>
+                                    <p class="text-xs text-gray-600 mt-1">
                                         Check your quarterly grades and academic standing from 1st to 3rd Quarter.
                                     </p>
                                 </div>
 
                                 <a href="{{ route('student.grades') }}"
-                                   class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-3 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-2">
+                                   class="w-full inline-flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-3 rounded-2xl shadow-xs transition">
                                     <i class="fa-solid fa-file-lines"></i>
                                     <span>View Report Card</span>
                                 </a>
@@ -569,21 +563,29 @@
 
                                 <div class="bg-white p-3.5 rounded-2xl border border-sky-100 flex items-center justify-between gap-3 shadow-xs">
                                     <div class="flex items-center gap-3 min-w-0">
-                                        <div class="w-11 h-11 rounded-full bg-sky-100 text-sky-700 font-bold text-sm flex items-center justify-center shrink-0">
-                                            {{ collect(explode(' ', $adviserName))->map(fn($w) => strtoupper(substr($w, 0, 1)))->take(2)->join('') ?: 'TR' }}
+                                        <div class="w-11 h-11 rounded-full font-bold text-sm flex items-center justify-center shrink-0 {{ $adviser ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-400' }}">
+                                            {{ $adviserInitials }}
                                         </div>
                                         <div class="min-w-0">
-                                            <p class="font-bold text-sm text-darkText truncate">{{ $adviserName }}</p>
+                                            <p class="font-bold text-sm truncate {{ $adviser ? 'text-darkText' : 'text-slate-400 italic' }}">
+                                                {{ $adviserName }}
+                                            </p>
                                             <p class="text-[11px] text-gray-500 truncate">Homeroom Teacher</p>
                                             <p class="text-[11px] text-gray-400 truncate">({{ $gradeLevel }} &bull; {{ $sectionName }})</p>
                                         </div>
                                     </div>
 
-                                    <button type="button"
-                                            @click="showTeacherModal = true"
-                                            class="bg-kidBlue hover:bg-sky-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition shrink-0 cursor-pointer">
-                                        Ask Help
-                                    </button>
+                                    @if($adviser)
+                                        <button type="button"
+                                                @click="showTeacherModal = true"
+                                                class="bg-kidBlue hover:bg-sky-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition shrink-0 cursor-pointer">
+                                            Ask Help
+                                        </button>
+                                    @else
+                                        <span class="bg-slate-100 text-slate-400 font-bold text-[11px] px-3 py-2 rounded-xl shrink-0">
+                                            Unassigned
+                                        </span>
+                                    @endif
                                 </div>
                             </div>
                         </div>
