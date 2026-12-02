@@ -2,22 +2,24 @@
 
 namespace App\Models;
 
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Schema;
 
 class Teacher extends Authenticatable
 {
-    use Notifiable;
-
-    protected $table = 'teachers';
+    use HasFactory;
 
     protected $fillable = [
         'user_id',
         'employee_id',
         'first_name',
-        'last_name',
         'middle_name',
+        'last_name',
+        'position',
         'contact_number',
         'address',
         'password',
@@ -28,48 +30,111 @@ class Teacher extends Authenticatable
         'remember_token',
     ];
 
-    protected function casts(): array
+    protected $casts = [
+        'password' => 'hashed',
+    ];
+
+    public function user(): BelongsTo
     {
-        return [
-            'password' => 'hashed',
-        ];
+        return $this->belongsTo(User::class);
     }
 
-    // A teacher can manage multiple classes.
     public function classes(): HasMany
     {
         return $this->hasMany(SchoolClass::class, 'teacher_id');
     }
 
-    // A teacher can record multiple attendance entries.
-    public function attendances(): HasMany
+    public function schedules(): HasMany
     {
-        return $this->hasMany(Attendance::class, 'teacher_id');
+        return $this->hasMany(Schedule::class, 'teacher_id');
     }
 
-    // A teacher can record multiple grades.
-    public function grades(): HasMany
+    public function students(): HasManyThrough
     {
-        return $this->hasMany(Grade::class, 'teacher_id');
+        return $this->hasManyThrough(
+            Student::class,
+            SchoolClass::class,
+            'teacher_id',
+            'class_id',
+            'id',
+            'id'
+        );
     }
 
-    // A teacher can have multiple grading configurations.
+    public function grades(): HasMany|HasManyThrough
+    {
+        if (Schema::hasColumn('grades', 'teacher_id')) {
+            return $this->hasMany(Grade::class, 'teacher_id');
+        }
+
+        return $this->hasManyThrough(
+            Grade::class,
+            SchoolClass::class,
+            'teacher_id',
+            'class_id',
+            'id',
+            'id'
+        );
+    }
+
+    public function attendances(): HasMany|HasManyThrough
+    {
+        if (Schema::hasColumn('attendances', 'teacher_id')) {
+            return $this->hasMany(Attendance::class, 'teacher_id');
+        }
+
+        return $this->hasManyThrough(
+            Attendance::class,
+            SchoolClass::class,
+            'teacher_id',
+            'class_id',
+            'id',
+            'id'
+        );
+    }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(Assignment::class, 'teacher_id');
+    }
+
     public function gradingConfigurations(): HasMany
     {
         return $this->hasMany(GradingConfiguration::class, 'teacher_id');
     }
 
-    // A teacher can create multiple assessment activities.
     public function assessmentActivities(): HasMany
     {
         return $this->hasMany(AssessmentActivity::class, 'teacher_id');
     }
 
-    /**
-     * A teacher can have multiple messages.
-     */
-    public function messages(): HasMany
+    public function grade1TermReports(): HasMany|HasManyThrough
     {
-        return $this->hasMany(Message::class, 'teacher_id');
+        if (Schema::hasColumn('grade1_term_reports', 'teacher_id')) {
+            return $this->hasMany(Grade1TermReport::class, 'teacher_id');
+        }
+
+        return $this->hasManyThrough(
+            Grade1TermReport::class,
+            SchoolClass::class,
+            'teacher_id',
+            'class_id',
+            'id',
+            'id'
+        );
+    }
+
+    public function getFullNameAttribute(): string
+    {
+        return trim(
+            $this->first_name.' '.
+            ($this->middle_name ? $this->middle_name.' ' : '').
+            $this->last_name
+        );
+    }
+
+    public function isPrincipal(): bool
+    {
+        return strcasecmp((string) $this->position, 'School Principal') === 0;
     }
 }

@@ -102,6 +102,17 @@
         ? trim($adviser->first_name . ' ' . $adviser->last_name)
         : 'Unassigned Teacher';
 
+    $schoolPrincipal = \Illuminate\Support\Facades\Schema::hasColumn('teachers', 'position')
+        ? \App\Models\Teacher::where('position', 'School Principal')->first()
+        : null;
+    $principalName = $schoolPrincipal
+        ? trim(
+            $schoolPrincipal->first_name . ' ' .
+            ($schoolPrincipal->middle_name ? mb_substr($schoolPrincipal->middle_name, 0, 1) . '. ' : '') .
+            $schoolPrincipal->last_name
+        )
+        : '';
+
     $normalizedGrade = strtolower($gradeLevel);
     $isGrade1 = str_contains($normalizedGrade, 'grade 1') || $normalizedGrade === '1';
     $isGrade2 = str_contains($normalizedGrade, 'grade 2') || $normalizedGrade === '2';
@@ -710,7 +721,7 @@
 
                             <div class="grid grid-cols-2 gap-8 pt-4 text-center">
                                 <div>
-                                    <p class="font-bold uppercase border-b border-slate-800 mx-6 pb-0.5">&nbsp;</p>
+                                    <p class="font-bold uppercase border-b border-slate-800 mx-6 pb-0.5">{!! $principalName !== '' ? e($principalName) : '&nbsp;' !!}</p>
                                     <p class="font-bold">School Head</p>
                                 </div>
                                 <div>
@@ -726,7 +737,7 @@
                                     <span>Date: <span class="inline-block border-b border-slate-800 w-32"></span></span>
                                 </div>
                                 <div class="w-1/2 mx-auto text-center pt-4">
-                                    <p class="border-b border-slate-800 mx-6 pb-0.5">&nbsp;</p>
+                                    <p class="font-bold uppercase border-b border-slate-800 mx-6 pb-0.5">{!! $principalName !== '' ? e($principalName) : '&nbsp;' !!}</p>
                                     <p class="font-bold">School Head</p>
                                 </div>
                             </div>
